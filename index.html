@@ -153,6 +153,8 @@
 
         /* ===== Modal ===== */
         .modal-overlay, #lightbox { display:none; position:fixed; inset:0; z-index:2000; justify-content:center; align-items:center; backdrop-filter:blur(6px); background:rgba(0,0,0,0.75); }
+        /* El ampliador debe quedar por encima del modal de ficha. */
+        #lightbox { z-index:3200; }
         .modal-content { background:var(--bg-card); width:96%; max-width:680px; max-height:94vh; border-radius:22px; padding:22px 20px 24px; overflow-y:auto; position:relative; animation:popUp .22s ease-out; }
         .modal-overlay.ancho .modal-content { max-width:1100px; }
         .modal-overlay.completa .modal-content { width:100vw; max-width:none; height:100vh; max-height:none; border-radius:0; padding:14px; }
@@ -4947,7 +4949,7 @@ const Loteria = (() => {
             <title>${esc(titulo)}</title><style>${Impresion.css(aj, orientacion)}${css}</style></head><body>
             <div class="barra"><b>${esc(descripcion)}</b><span>${esc(_i('visor.imp.papel.' + aj.papel))} · ${orientacion === 'landscape' ? _ih('visor.imp.horizontalCorto') : _ih('visor.imp.verticalCorto')}</span><button onclick="print()">🖨️ ${_ih('visor.imp.boton')}</button></div>
             ${paginas}
-            <script>(function(){var h=false;function ir(){if(h)return;h=true;setTimeout(function(){window.print()},300)}var im=[].slice.call(document.images),p=im.length;if(!p)return ir();im.forEach(function(i){if(i.complete){if(--p===0)ir()}else{i.onload=i.onerror=function(){if(--p===0)ir()}}});setTimeout(ir,15000)})();<\/script></body></html>`);
+            <script>(function(){var h=false;function ir(){if(h)return;h=true;var f=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();Promise.resolve(f).catch(function(){}).then(function(){setTimeout(function(){window.print()},300)})}var im=[].slice.call(document.images),p=im.length;if(!p)return ir();im.forEach(function(i){if(i.complete){if(--p===0)ir()}else{i.onload=i.onerror=function(){if(--p===0)ir()}}});setTimeout(ir,15000)})();<\/script></body></html>`);
         v.document.close();
         msg(_ih('visor.imp.abierta', { x: descripcion }));
     }
@@ -8051,8 +8053,7 @@ const Impresion = {
         const esc2 = a.letra === 'grande' ? 1.25 : 1;
         return `@page{size:${W}mm ${H}mm;margin:${m}mm}
             :root{--w:${W - 2 * m}mm;--h:${H - 2 * m - 1}mm;--k:${esc2}}
-            ${a.letra === 'escolar' ? `@import url('https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap');
-            .hoja{font-family:'Andika','Comic Sans MS',system-ui,sans-serif}` : ''}
+            ${a.letra === 'escolar' ? `.hoja{font-family:'Andika','Comic Sans MS',system-ui,sans-serif}` : ''}
             ${a.mayus === 'mayus' || a.mayus === 'minus' ? `.hoja>:not(header):not(footer){text-transform:${a.mayus === 'mayus' ? 'uppercase' : 'lowercase'}}` : ''}
             ${a.tinta === 'bn' ? `img{filter:grayscale(1) contrast(1.1)}.hoja *{color:#000!important;border-color:#000!important}` : ''}`;
     },
@@ -8070,7 +8071,11 @@ const Impresion = {
         if (!v) { msg(_ih('visor.imp.bloqueada')); return null; }
         const nHojas = (paginas.match(/<section class="hoja/g) || []).length;
         const hayEditables = /data-pista=/.test(paginas);
-        v.document.write(`<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'es')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(titulo)}</title>
+        // Andika se necesita para el estilo Escolar y, siempre, para la hoja de trazo.
+        // Se carga como hoja enlazada en el head; @import después de otras reglas se ignora.
+        const usaAndika = ajustes.letra === 'escolar' || css.includes('.trazo-g');
+        const fuenteEscolar = usaAndika ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">' : '';
+        v.document.write(`<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'es')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(titulo)}</title>${fuenteEscolar}
             <style>${this.css(ajustes, orientacion)}${Impresion.CSS}${css}</style></head><body>
             <div class="barra"><b>${esc(desc)}</b><span>${esc(_i('visor.imp.nHojas', { n: nHojas }))} · ${esc(_i('visor.imp.papel.' + ajustes.papel))}</span>
             <button onclick="print()">🖨️ ${_ih('visor.imp.boton')}</button>
@@ -9189,7 +9194,7 @@ Impresos.registrar('trazo', {
         return `<div class="trazo-g"><div class="tr-gran"${Texto.lang(L)}>${esc(m.le)}</div>${fila(m.le)}${fila(m.le)}<div class="tr-f vacia"></div>
             ${m.ws.map(w => `<div class="tr-p">${w.img ? `<img src="${esc(Datos.img(w, 300))}" alt="">` : ''}<span class="tr-l"${Texto.lang(L)}>${esc(w.t[L].texto)}</span></div><div class="tr-f vacia"></div>`).join('')}</div>`;
     },
-    css: `.trazo-g{flex:1;display:flex;flex-direction:column;gap:2mm;min-height:0}.tr-gran{font-size:90pt;font-weight:700;color:transparent;-webkit-text-stroke:.6mm #555;text-align:center;line-height:1}
+    css: `.trazo-g{flex:1;display:flex;flex-direction:column;gap:2mm;min-height:0;font-family:'Andika','Comic Sans MS',system-ui,sans-serif}.tr-gran{font-size:90pt;font-weight:700;color:transparent;-webkit-text-stroke:.6mm #555;text-align:center;line-height:1}
         .tr-f{display:flex;justify-content:space-around;border-bottom:.4mm solid #111;border-top:.2mm dashed #999;min-height:16mm;align-items:flex-end}
         .tr-l{font-size:calc(34pt*var(--k));color:transparent;-webkit-text-stroke:.35mm #888;letter-spacing:1mm;font-weight:600}
         .tr-p{display:flex;align-items:center;gap:4mm}.tr-p img{width:18mm;height:18mm;object-fit:contain}`
